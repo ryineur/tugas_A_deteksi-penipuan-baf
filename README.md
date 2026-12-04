@@ -1,4 +1,5 @@
 # Kasus A: Deteksi Penipuan Pembukaan Rekening (BAF Base)
+link  : https://43-129-53-240.sslip.io/docs
 
 ## Metode & Alasan
 Model klasifikasi **LightGBM** (`LGBMClassifier`) dengan penyesuaian ketidakseimbangan kelas (`scale_pos_weight`) digunakan karena cepat dan efektif pada data tabular campuran. Nilai negatif pada kolom numerik diubah menjadi `NaN` dengan kolom penanda `*_missing` agar informasi missing tetap menjadi sinyal, lima kolom kategorikal (`payment_type`, `employment_status`, `housing_status`, `source`, `device_os`) bertipe `category`, dan kolom `fraud_bool`, `month`, serta `device_fraud_count` (kolom konstan nol) dibuang. *Threshold* dipilih pada kurva ROC untuk memaksimalkan **TPR** dengan batas **FPR <= 5%**.
