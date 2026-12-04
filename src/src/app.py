@@ -1,12 +1,14 @@
 import os
 from typing import Any
-from fastapi import Depends, FastAPI, Header, HTTPException
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 import joblib
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
 
 API_KEY = os.getenv("API_KEY", "kunci-statis-kelas-mlops")
+ACCESS_PASSWORD = os.getenv("ACCESS_PASSWORD", "123")
 MODEL_PATH = os.getenv("MODEL_PATH", "models/fraud_model.joblib")
 
 bundle = joblib.load(MODEL_PATH)
@@ -33,7 +35,14 @@ class PredictRequest(BaseModel):
     )
 
 
-def verify_api_key(x_api_key: str = Header(..., alias="x-api-key")) -> None:
+def verify_access(
+    x_api_key: str | None = Header(default=None, alias="x-api-key"),
+    x_access_password: str | None = Header(default=None, alias="x-access-password"),
+    password: str | None = Query(default=None),
+) -> None:
+    pwd = x_access_password or password
+    if pwd != ACCESS_PASSWORD:
+        raise HTTPException(status_code=401, detail="Invalid access password (expected 123)")
     if x_api_key != API_KEY:
         raise HTTPException(status_code=401, detail="Invalid x-api-key")
 
@@ -71,7 +80,23 @@ def prepare_payload(req: PredictRequest) -> pd.DataFrame:
 app = FastAPI(title="Fraud Detection Service")
 
 
-@app.post("/predict", dependencies=[Depends(verify_api_key)])
+@app.get("/")
+def root(
+    password: str | None = Query(default=None),
+    x_access_password: str | None = Header(default=None, alias="x-access-password"),
+) -> dict[str, Any]:
+    pwd = x_access_password or password
+    if pwd != ACCESS_PASSWORD:
+        raise HTTPException(status_code=401, detail="Invalid access password (expected 123)")
+    return {
+        "status": "ok",
+        "docs": "/docs",
+        "predict_endpoint": "/predict",
+        "default_threshold": default_threshold,
+    }
+
+
+@app.post("/predict", dependencies=[Depends(verify_access)])
 def predict(req: PredictRequest) -> dict[str, Any]:
     X_in = prepare_payload(req)
     score = float(model.predict_proba(X_in)[:, 1][0])
